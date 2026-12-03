@@ -2,12 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="theme-color" content="#059669" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Property Valuation & Site Visit — Step 1</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,48 +16,80 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
-  <!-- App Access Lock Screen -->
-  <div id="lockScreen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
-      <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-xl font-bold">
-        🔒
+  <!-- Play Store Subscription Paywall (Zero Manual Updates) -->
+  <div id="lockScreen" class="fixed inset-0 z-50 bg-slate-900/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 text-center my-auto">
+      <div id="ownerCrownIcon" title="PCS" class="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-xl font-bold select-none cursor-pointer">
+        👑
       </div>
       <div>
-        <h2 class="text-lg font-bold text-slate-900">Authorized Access Only</h2>
-        <p id="lockSubtitle" class="text-xs text-slate-600 mt-1">Enter your registered Mobile No. and Secret PIN to continue.</p>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-amber-600">PCS — Patil Construction Services</p>
+        <h2 id="lockTitle" class="text-lg font-bold text-slate-900 mt-0.5">Subscribe to Continue</h2>
+        <p id="lockSubtitle" class="text-xs text-slate-600 mt-1">Single-device subscription. Unlocks immediately after payment and auto-renews via Google Play.</p>
       </div>
-      <form id="unlockForm" class="space-y-3">
-        <input
-          id="mobileAuthInput"
-          type="tel"
-          inputmode="numeric"
-          required
-          placeholder="10-digit Mobile No."
-          class="w-full text-center tracking-wider rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-        />
-        <input
-          id="pinInput"
-          type="password"
-          inputmode="numeric"
-          required
-          placeholder="Secret PIN"
-          class="w-full text-center tracking-widest rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-        />
-        <p id="pinError" class="hidden text-xs font-medium text-rose-600">Access denied or blocked by Admin.</p>
-        <button id="unlockBtn" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors cursor-pointer">
-          Verify &amp; Unlock
+
+      <!-- Engineer Profile (Auto-fills inside app) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div>
+          <label for="paywallEngName" class="block text-[10px] font-semibold text-slate-600 mb-0.5">Engineer Name</label>
+          <input id="paywallEngName" type="text" placeholder="Your Full Name" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="paywallEngMobile" class="block text-[10px] font-semibold text-slate-600 mb-0.5">Mobile No. (10 digits)</label>
+          <input id="paywallEngMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <!-- Plan Cards -->
+      <div class="grid grid-cols-2 gap-3 text-left">
+        <button type="button" id="buyMonthlyBtn" class="border-2 border-emerald-500 bg-emerald-50/70 hover:bg-emerald-100/70 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <p class="text-[10px] font-bold uppercase text-emerald-700">Monthly Plan</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-0.5">₹30 <span class="text-xs font-medium text-slate-500">/ mo</span></p>
+          <p class="text-[11px] text-emerald-700 font-semibold mt-1.5">Buy Now →</p>
         </button>
-      </form>
+        <button type="button" id="buyYearlyBtn" class="border-2 border-amber-400 bg-amber-50/70 hover:bg-amber-100/70 rounded-xl p-3.5 cursor-pointer transition-colors">
+          <p class="text-[10px] font-bold uppercase text-amber-700">Yearly Plan</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-0.5">₹360 <span class="text-xs font-medium text-slate-500">/ yr</span></p>
+          <p class="text-[11px] text-amber-700 font-semibold mt-1.5">Buy Now →</p>
+        </button>
+      </div>
+
+      <p id="pinError" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5"></p>
+
+      <div class="space-y-2 pt-1">
+        <button id="restorePurchaseBtn" type="button" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-4 rounded-xl text-xs transition-colors cursor-pointer">
+          Already Subscribed? Restore Purchase
+        </button>
+        <div id="ownerTestBox" class="hidden pt-2 border-t border-slate-200 space-y-2">
+          <p class="text-[11px] font-semibold text-emerald-700">Owner / Tester 30-Day Unlock</p>
+          <div class="flex gap-2">
+            <input id="ownerTestPin" type="password" inputmode="numeric" placeholder="Owner PIN" class="flex-1 text-center rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+            <button id="ownerTestBtn" type="button" class="bg-emerald-600 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer">Unlock</button>
+          </div>
+        </div>
+        <p id="deviceIdLabel" class="text-[10px] text-slate-400"></p>
+      </div>
     </div>
   </div>
+
   <div class="max-w-2xl mx-auto px-4 py-6 sm:py-8">
+    <!-- PCS Brand Top Bar -->
+    <div class="bg-[#0a2540] text-white rounded-2xl px-4 py-3 mb-4 shadow-sm flex items-center gap-3">
+      <img src="data:image/png;base64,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" alt="PCS Logo" class="w-10 h-10 rounded-full bg-white p-0.5 shrink-0 object-contain" />
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full shrink-0">PCS</span>
+          <p class="text-sm font-bold tracking-tight truncate">Patil Construction Services</p>
+        </div>
+        <p class="text-[11px] text-slate-300 truncate">Property Valuation &amp; GPS Site Visit System</p>
+      </div>
+    </div>
+
     <!-- Header -->
     <header class="mb-6">
       <div class="flex items-center justify-between gap-2 mb-2">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">
-          <span>Step 3 of 3</span>
-          <span>•</span>
-          <span>Excel Export &amp; WhatsApp Share</span>
+          <span id="subStatusBadge">Plan: Active</span>
         </div>
         <div class="flex items-center gap-1.5">
           <button id="newEntryBtn" type="button" class="text-xs font-semibold text-emerald-700 hover:bg-emerald-50 bg-white border border-emerald-300 px-2.5 py-1 rounded-lg cursor-pointer">
@@ -149,7 +180,11 @@
     </div>
 
     <!-- Form -->
-    <form id="entryForm" autocomplete="off" class="space-y-4 mb-8">
+    <div id="editingBanner" class="hidden mb-3 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <p class="text-xs font-semibold text-amber-900">Editing Saved Entry: <span id="editingCustomerName" class="underline"></span></p>
+        <button id="cancelEditBtn" type="button" class="text-xs font-semibold bg-white border border-amber-300 text-amber-800 px-2.5 py-1 rounded-lg cursor-pointer">Cancel Edit</button>
+      </div>
+      <form id="entryForm" autocomplete="off" class="space-y-4 mb-8">
 
       <!-- Engineer Section (Top) -->
       <section class="bg-white rounded-2xl shadow-sm border border-emerald-200 p-5">
@@ -240,9 +275,12 @@
                 <p class="text-xs font-bold text-slate-800">GPS Coordinates (6 Decimal Digits)</p>
                 <p id="gpsStatus" class="text-[11px] text-slate-600 mt-0.5">Detecting current location...</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <button id="detectGpsBtn" type="button" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
                   Detect GPS
+                </button>
+                <button id="pickMapBtn" type="button" class="text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg transition-colors cursor-pointer">
+                  Pick on Map
                 </button>
                 <button id="demoGpsBtn" type="button" class="text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer">
                   Test Sample GPS
@@ -645,14 +683,34 @@
 
       <div id="entriesList" class="space-y-3"></div>
     </section>
+
+    <!-- PCS Brand Identity Footer -->
+    <footer class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mt-6 text-center sm:text-left">
+      <p class="text-xs font-bold uppercase tracking-wider text-amber-600">PCS — Patil Construction Services - 7999551942</p>
+      <p class="text-sm font-bold text-slate-900 mt-0.5">Dr. Bhajram Patil (Civil Engineer &amp; Property Valuer)</p>
+      <p class="text-xs text-slate-500 mt-1">Structural Design • Town Planner • Property Valuation • Blueprint • Estimation • Supervision</p>
+    </footer>
+  </div>
+
+  <!-- Map Pin Picker Modal -->
+  <div id="mapPickerModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <p class="text-sm font-bold">Tap or Drag Pin to Exact Property</p>
+          <p id="mapPickerCoords" class="text-[11px] text-emerald-300 font-mono">21.251384, 81.629641</p>
+        </div>
+        <button id="closeMapPickerBtn" type="button" class="text-xs font-semibold bg-slate-700 hover:bg-slate-600 px-2.5 py-1.5 rounded-lg cursor-pointer">Close</button>
+      </div>
+      <div id="leafletMapBox" style="height: 360px; width: 100%;"></div>
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <p class="text-[11px] text-slate-600">Satellite view: tap exact roof/plot to lock 6-digit GPS.</p>
+        <button id="confirmMapPickBtn" type="button" class="shrink-0 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer">Use This Location</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    // Paste your Google Sheet "Publish to Web -> CSV" link below for remote online control!
-    // Sheet columns: Mobile,Status (e.g. 9876543210,ALLOW or 9876543210,BLOCK)
-    const ACCESS_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSwYHQDEMF1g1H7rfUvkikGTH6XPXsUIgY1xtjlWnIe4xzoF_UVHX7urEFIV3N9t9Gw8d9O_CVlP61s/pub?output=csv';
-    const ACCESS_PIN = '2026'; // Fallback local PIN when ACCESS_SHEET_CSV_URL is empty
-    const UNLOCK_KEY = 'property_visit_app_unlocked_user';
     const STORAGE_KEY = 'property_visit_step1_entries';
     const DRAFT_KEY = 'field_visit_draft_fields_v1';
     const DRAFT_PHOTOS_KEY = 'field_visit_draft_photos_v1';
@@ -707,128 +765,254 @@
       } catch (e) {}
     }
 
-    async function verifyRemoteAccess(mobileKey, pinKey) {
-      if (!ACCESS_SHEET_CSV_URL) {
-        return pinKey === ACCESS_PIN
-          ? { ok: true, mobile: mobileKey }
-          : { ok: false, reason: 'Incorrect PIN. Contact admin.' };
-      }
+    const SUB_STORAGE_KEY = 'pcs_field_play_sub_v1';
+    const ENG_PROFILE_KEY = 'pcs_engineer_profile_v1';
+    const ADMIN_LOG_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxgaqCLJYI7Q_nMHPYkPLVbPOafW06oTO9xF3_RBT1RR2QWCHTxAwHtcqAWUNRQul5Icg/exec';
+
+    function sendAdminLog(eventType, payload) {
+      if (!ADMIN_LOG_WEBHOOK_URL) return;
       try {
-        const res = await fetch(`${ACCESS_SHEET_CSV_URL}${ACCESS_SHEET_CSV_URL.includes('?') ? '&' : '?'}t=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        if (!res.ok) throw new Error('Network error');
-        const csv = await res.text();
-        const normMob = (v) => String(v || '').replace(/\D/g, '').slice(-10);
-        const targetMob = normMob(mobileKey);
-        const rows = csv.split(/\r?\n/).map((r) => r.split(',').map((c) => c.trim().replace(/^"|"$/g, '')));
-        const match = rows.find((cols) => targetMob && cols.some((cell) => normMob(cell) === targetMob));
-        if (!match) {
-          return { ok: false, reason: 'Mobile number not registered. Contact admin.' };
-        }
-        const upperCols = match.map((c) => c.toUpperCase());
-        if (!upperCols.includes('ALLOW')) {
-          return { ok: false, reason: 'Your access has been blocked by Admin.' };
-        }
-        const pinMatched = match.some((cell) => cell === pinKey && normMob(cell) !== targetMob);
-        if (!pinMatched) {
-          return { ok: false, reason: 'Incorrect Secret PIN for this mobile number.' };
-        }
-        const empName = match.find((c) => c && normMob(c) !== targetMob && c !== pinKey && c.toUpperCase() !== 'ALLOW' && c.toUpperCase() !== 'BLOCK') || '';
-        return { ok: true, name: empName, mobile: mobileKey };
-      } catch (err) {
-        return { ok: false, reason: 'Internet required to verify your access.' };
+        const prof = getSavedEngineerProfile();
+        const bodyObj = Object.assign({
+          eventType,
+          engineerName: prof.name || (document.getElementById('engineerName') ? document.getElementById('engineerName').value.trim() : ''),
+          engineerMobile: prof.mobile || (document.getElementById('engineerMobile') ? document.getElementById('engineerMobile').value.trim() : ''),
+          deviceId: CURRENT_DEVICE_ID
+        }, payload || {});
+        fetch(ADMIN_LOG_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function getSavedEngineerProfile() {
+      try {
+        const raw = localStorage.getItem(ENG_PROFILE_KEY);
+        return raw ? JSON.parse(raw) : { name: '', mobile: '' };
+      } catch (e) {
+        return { name: '', mobile: '' };
       }
     }
 
-    async function checkLockState() {
-      const lockEl = document.getElementById('lockScreen');
-      const errEl = document.getElementById('pinError');
+    function saveEngineerProfile(name, mobile) {
       try {
-        const savedRaw = localStorage.getItem(UNLOCK_KEY);
-        if (savedRaw) {
-          let saved = null;
-          try { saved = JSON.parse(savedRaw); } catch (e) { saved = null; }
-          if (saved && saved.mobile && saved.pin) {
-            if (!ACCESS_SHEET_CSV_URL && saved.pin === ACCESS_PIN) {
-              if (document.getElementById('engineerMobile') && saved.mobile) {
-                document.getElementById('engineerMobile').value = saved.mobile;
-              }
-              lockEl.classList.add('hidden');
+        const prev = getSavedEngineerProfile();
+        const next = {
+          name: (name !== undefined && String(name).trim()) ? String(name).trim() : (prev.name || ''),
+          mobile: (mobile !== undefined && String(mobile).trim()) ? String(mobile).trim() : (prev.mobile || '')
+        };
+        localStorage.setItem(ENG_PROFILE_KEY, JSON.stringify(next));
+      } catch (e) {}
+    }
+
+    function applyEngineerProfile() {
+      const prof = getSavedEngineerProfile();
+      const pwName = document.getElementById('paywallEngName');
+      const pwMob = document.getElementById('paywallEngMobile');
+      const fName = document.getElementById('engineerName');
+      const fMob = document.getElementById('engineerMobile');
+      if (pwName && !pwName.value.trim() && prof.name) pwName.value = prof.name;
+      if (pwMob && !pwMob.value.trim() && prof.mobile) pwMob.value = prof.mobile;
+      if (fName && !fName.value.trim() && prof.name) fName.value = prof.name;
+      if (fMob && !fMob.value.trim() && prof.mobile) fMob.value = prof.mobile;
+    }
+
+    function capturePaywallEngineerProfile() {
+      const pwName = document.getElementById('paywallEngName');
+      const pwMob = document.getElementById('paywallEngMobile');
+      saveEngineerProfile(pwName ? pwName.value : '', pwMob ? pwMob.value : '');
+    }
+    const DEVICE_ID_KEY = 'pcs_device_lock_id_v1';
+    const PLAY_SKU_MONTHLY = 'pcs_field_monthly_30';
+    const PLAY_SKU_YEARLY = 'pcs_field_yearly_360';
+
+    function getDeviceId() {
+      try {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id) {
+          id = 'DEV-' + Math.random().toString(36).slice(2, 8).toUpperCase() + '-' + Date.now().toString(36).slice(-4).toUpperCase();
+          localStorage.setItem(DEVICE_ID_KEY, id);
+        }
+        return id;
+      } catch (e) {
+        return 'DEV-LOCAL';
+      }
+    }
+    const CURRENT_DEVICE_ID = getDeviceId();
+    const devLbl = document.getElementById('deviceIdLabel');
+    if (devLbl) devLbl.textContent = `Device ID: ${CURRENT_DEVICE_ID}`;
+
+    function updateSubBadge(expiryIso) {
+      const b = document.getElementById('subStatusBadge');
+      if (!b) return;
+      if (expiryIso) {
+        b.textContent = `Plan Active till ${expiryIso.split('T')[0]}`;
+      } else {
+        b.textContent = 'Plan: Active';
+      }
+    }
+
+    function activateSubscriptionLocally(skuId, expiryIso) {
+      capturePaywallEngineerProfile();
+      applyEngineerProfile();
+      try {
+        localStorage.setItem(SUB_STORAGE_KEY, JSON.stringify({
+          sku: skuId,
+          expiry: expiryIso,
+          deviceId: CURRENT_DEVICE_ID
+        }));
+      } catch (e) {}
+      try {
+        const logKey = `${skuId}|${(expiryIso || '').slice(0, 10)}`;
+        if (localStorage.getItem('pcs_last_logged_purchase_v1') !== logKey) {
+          localStorage.setItem('pcs_last_logged_purchase_v1', logKey);
+          sendAdminLog('purchase', { sku: skuId, expiry: expiryIso });
+        }
+      } catch (e) {}
+      updateSubBadge(expiryIso);
+      document.getElementById('lockScreen').classList.add('hidden');
+      const errEl = document.getElementById('pinError');
+      if (errEl) errEl.classList.add('hidden');
+      lockPortraitOrientation();
+      requestAllAppPermissions(false);
+    }
+
+    function showExpiredPaywall(msg) {
+      const lockEl = document.getElementById('lockScreen');
+      const titleEl = document.getElementById('lockTitle');
+      const subEl = document.getElementById('lockSubtitle');
+      const errEl = document.getElementById('pinError');
+      if (titleEl) titleEl.textContent = 'Subscription Deactivated';
+      if (subEl) subEl.textContent = 'Your plan has expired. Buy again to reactivate immediately.';
+      if (errEl && msg) {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      }
+      if (lockEl) lockEl.classList.remove('hidden');
+    }
+
+    function initPlayBilling() {
+      if (!window.CdvPurchase || !window.CdvPurchase.store) return;
+      try {
+        const store = window.CdvPurchase.store;
+        const Platform = window.CdvPurchase.Platform;
+        const ProductType = window.CdvPurchase.ProductType;
+        store.register([
+          { id: PLAY_SKU_MONTHLY, type: ProductType.PAID_SUBSCRIPTION, platform: Platform.GOOGLE_PLAY },
+          { id: PLAY_SKU_YEARLY, type: ProductType.PAID_SUBSCRIPTION, platform: Platform.GOOGLE_PLAY }
+        ]);
+        store.when()
+          .approved((transaction) => transaction.verify())
+          .verified((receipt) => {
+            receipt.finish();
+            const txn = receipt.sourceReceipt && receipt.sourceReceipt.transactions && receipt.sourceReceipt.transactions[0];
+            const sku = (txn && txn.products && txn.products[0] && txn.products[0].id) || PLAY_SKU_MONTHLY;
+            const days = sku === PLAY_SKU_YEARLY ? 365 : 30;
+            const exp = new Date(Date.now() + days * 86400000).toISOString();
+            activateSubscriptionLocally(sku, exp);
+          });
+        store.initialize([Platform.GOOGLE_PLAY]);
+      } catch (e) {}
+    }
+
+    function triggerPlayPurchase(skuId) {
+      const errEl = document.getElementById('pinError');
+      if (window.CdvPurchase && window.CdvPurchase.store) {
+        try {
+          const product = window.CdvPurchase.store.get(skuId);
+          if (product && product.getOffer()) {
+            product.getOffer().order();
+            return;
+          }
+        } catch (e) {}
+      }
+      if (errEl) {
+        errEl.textContent = 'Google Play Billing activates automatically in the Play Store build (Capacitor + cordova-plugin-purchase).';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('buyMonthlyBtn').addEventListener('click', () => triggerPlayPurchase(PLAY_SKU_MONTHLY));
+    document.getElementById('buyYearlyBtn').addEventListener('click', () => triggerPlayPurchase(PLAY_SKU_YEARLY));
+
+    document.getElementById('restorePurchaseBtn').addEventListener('click', async () => {
+      const errEl = document.getElementById('pinError');
+      if (window.CdvPurchase && window.CdvPurchase.store) {
+        try {
+          await window.CdvPurchase.store.restorePurchases();
+          if (window.CdvPurchase.store.owned(PLAY_SKU_YEARLY)) {
+            activateSubscriptionLocally(PLAY_SKU_YEARLY, new Date(Date.now() + 365 * 86400000).toISOString());
+            return;
+          }
+          if (window.CdvPurchase.store.owned(PLAY_SKU_MONTHLY)) {
+            activateSubscriptionLocally(PLAY_SKU_MONTHLY, new Date(Date.now() + 30 * 86400000).toISOString());
+            return;
+          }
+        } catch (e) {}
+      }
+      if (errEl) {
+        errEl.textContent = 'No active Google Play subscription found for this account.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    function checkLockState() {
+      const lockEl = document.getElementById('lockScreen');
+      try {
+        const raw = localStorage.getItem(SUB_STORAGE_KEY);
+        if (raw) {
+          const sub = JSON.parse(raw);
+          if (sub && sub.deviceId === CURRENT_DEVICE_ID && sub.expiry) {
+            if (Date.now() > new Date(sub.expiry).getTime()) {
+              localStorage.removeItem(SUB_STORAGE_KEY);
+              showExpiredPaywall('Your subscription has expired. Tap Buy Now to renew.');
               return;
             }
-            if (ACCESS_SHEET_CSV_URL) {
-              const check = await verifyRemoteAccess(saved.mobile, saved.pin);
-              if (check.ok) {
-                if (check.name && document.getElementById('engineerName')) {
-                  document.getElementById('engineerName').value = check.name;
-                }
-                if (check.mobile && document.getElementById('engineerMobile')) {
-                  document.getElementById('engineerMobile').value = check.mobile;
-                }
-                lockEl.classList.add('hidden');
-                return;
-              }
-              if (check.reason === 'Internet required to verify your access.') {
-                // Allow already-verified employee to work offline at remote sites
-                if (saved.name && document.getElementById('engineerName')) {
-                  document.getElementById('engineerName').value = saved.name;
-                }
-                if (saved.mobile && document.getElementById('engineerMobile')) {
-                  document.getElementById('engineerMobile').value = saved.mobile;
-                }
-                lockEl.classList.add('hidden');
-                return;
-              }
-              localStorage.removeItem(UNLOCK_KEY);
-              errEl.textContent = check.reason;
-              errEl.classList.remove('hidden');
-            }
+            updateSubBadge(sub.expiry);
+            lockEl.classList.add('hidden');
+            return;
           }
         }
       } catch (e) {}
       lockEl.classList.remove('hidden');
     }
 
-    document.getElementById('unlockForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const enteredMobile = document.getElementById('mobileAuthInput').value.trim();
-      const enteredPin = document.getElementById('pinInput').value.trim();
+    let crownTapCount = 0;
+    let crownTapTimer = null;
+    document.getElementById('ownerCrownIcon').addEventListener('click', () => {
+      crownTapCount++;
+      clearTimeout(crownTapTimer);
+      crownTapTimer = setTimeout(() => { crownTapCount = 0; }, 1500);
+      if (crownTapCount >= 5) {
+        crownTapCount = 0;
+        document.getElementById('ownerTestBox').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('ownerTestBtn').addEventListener('click', () => {
+      const val = document.getElementById('ownerTestPin').value.trim();
       const errEl = document.getElementById('pinError');
-      const btn = document.getElementById('unlockBtn');
-      btn.disabled = true;
-      btn.textContent = 'Checking...';
-
-      const result = await verifyRemoteAccess(enteredMobile, enteredPin);
-      btn.disabled = false;
-      btn.textContent = 'Verify & Unlock';
-
-      if (result.ok) {
-        try {
-          localStorage.setItem(UNLOCK_KEY, JSON.stringify({ mobile: enteredMobile, pin: enteredPin, name: result.name || '' }));
-        } catch (err) {}
-        if (result.name && document.getElementById('engineerName')) {
-          document.getElementById('engineerName').value = result.name;
-        }
-        if (result.mobile && document.getElementById('engineerMobile')) {
-          document.getElementById('engineerMobile').value = result.mobile;
-        }
-        document.getElementById('lockScreen').classList.add('hidden');
-        errEl.classList.add('hidden');
-        document.getElementById('pinInput').value = '';
-        lockPortraitOrientation();
-        requestAllAppPermissions(false);
-      } else {
-        errEl.textContent = result.reason;
+      if (val === '3784') {
+        const exp = new Date(Date.now() + 30 * 86400000).toISOString();
+        document.getElementById('ownerTestPin').value = '';
+        document.getElementById('ownerTestBox').classList.add('hidden');
+        activateSubscriptionLocally('owner_test_30', exp);
+        showToast('Owner test mode unlocked for 30 days!');
+      } else if (errEl) {
+        errEl.textContent = 'Invalid Owner PIN.';
         errEl.classList.remove('hidden');
       }
     });
 
     document.getElementById('lockAppBtn').addEventListener('click', () => {
-      try { localStorage.removeItem(UNLOCK_KEY); } catch (err) {}
       document.getElementById('lockScreen').classList.remove('hidden');
     });
 
+    document.addEventListener('deviceready', initPlayBilling, false);
+    initPlayBilling();
     checkLockState();
     let entries = [];
     let currentPhotos = {};
@@ -905,12 +1089,54 @@
       return `${d}° ${dirs[idx]}`;
     }
 
-    function savePhotoToDevice(dataUrl, filename) {
+    function isCapacitorNative() {
+      return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || '');
+          resolve(res.includes(',') ? res.split(',')[1] : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function savePhotoToDevice(dataUrl, filename) {
       try {
         const parts = dataUrl.split(',');
+        const base64Clean = parts[1] || '';
+        if (isCapacitorNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+          const { Filesystem } = window.Capacitor.Plugins;
+          try { await Filesystem.requestPermissions(); } catch (permErr) {}
+          try {
+            await Filesystem.writeFile({
+              path: 'PCS_Field_Visit/Photos/' + filename,
+              data: base64Clean,
+              directory: 'DOCUMENTS',
+              recursive: true
+            });
+            return { ok: true, native: true, location: 'Documents/PCS_Field_Visit/Photos/' + filename };
+          } catch (docErr) {
+            try {
+              await Filesystem.writeFile({
+                path: 'PCS_Field_Visit/Photos/' + filename,
+                data: base64Clean,
+                directory: 'DATA',
+                recursive: true
+              });
+              return { ok: true, native: true, location: 'App Files/PCS_Field_Visit/Photos/' + filename };
+            } catch (dataErr) {
+              return { ok: false, native: true, error: (dataErr && dataErr.message) || 'Storage permission denied' };
+            }
+          }
+        }
         const mimeMatch = parts[0].match(/:(.*?);/);
         const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-        const binStr = atob(parts[1]);
+        const binStr = atob(base64Clean);
         const arr = new Uint8Array(binStr.length);
         for (let i = 0; i < binStr.length; i++) arr[i] = binStr.charCodeAt(i);
         const blob = new Blob([arr], { type: mime });
@@ -922,7 +1148,10 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-      } catch (e) {}
+        return { ok: true, native: false };
+      } catch (e) {
+        return { ok: false, native: isCapacitorNative(), error: e && e.message ? e.message : 'Save failed' };
+      }
     }
 
     const PHOTO_SLOTS = [
@@ -1062,7 +1291,10 @@
                 <p class="text-xs font-medium text-emerald-700 mt-0.5">${item.bankName ? `${escapeHtml(item.bankName)} - ` : ''}${escapeHtml(item.branchName)} • ${escapeHtml(item.visitDate)}${item.engineerName ? ` • Eng: ${escapeHtml(item.engineerName)}${item.engineerMobile ? ` (${escapeHtml(item.engineerMobile)})` : ''}` : ''}</p>
                 <p class="text-xs text-slate-600 mt-1 line-clamp-2">${escapeHtml(item.address)}</p>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="flex flex-wrap items-center gap-1 shrink-0">
+                <button type="button" data-edit-id="${item.id}" class="text-xs font-semibold text-amber-700 hover:bg-amber-50 px-2 py-1 rounded-md transition-colors cursor-pointer">
+                  Edit
+                </button>
                 <button type="button" data-share-id="${item.id}" class="text-xs font-semibold text-blue-700 hover:bg-blue-50 px-2 py-1 rounded-md transition-colors cursor-pointer">
                   Share Excel
                 </button>
@@ -1106,9 +1338,62 @@
       }
     }, true);
 
+    let editingEntryId = null;
+
+    function exitEditMode() {
+      editingEntryId = null;
+      const banner = document.getElementById('editingBanner');
+      if (banner) banner.classList.add('hidden');
+      const btn = document.getElementById('shareSubmitBtn');
+      if (btn) btn.innerHTML = '<span>Share Visit Entry (Excel on WhatsApp)</span>';
+    }
+
+    function loadEntryForEdit(item) {
+      if (!item) return;
+      editingEntryId = item.id;
+      FIELD_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = item[id] !== undefined ? item[id] : '';
+      });
+      if (document.getElementById('dimDocNA')) {
+        const isDimNA = ['dimDocN', 'dimDocS', 'dimDocE', 'dimDocW'].every((k) => String(item[k] || '').trim().toLowerCase() === 'not available');
+        document.getElementById('dimDocNA').checked = isDimNA;
+        document.getElementById('dimDocNA').dispatchEvent(new Event('change'));
+      }
+      if (document.getElementById('bndDocNA')) {
+        const isBndNA = ['bndDocN', 'bndDocS', 'bndDocE', 'bndDocW'].every((k) => String(item[k] || '').trim().toLowerCase() === 'not available');
+        document.getElementById('bndDocNA').checked = isBndNA;
+        document.getElementById('bndDocNA').dispatchEvent(new Event('change'));
+      }
+      if (typeof syncTenantField === 'function') syncTenantField();
+      const elecSel = document.getElementById('electricityStatus');
+      if (elecSel) elecSel.dispatchEvent(new Event('change'));
+
+      currentPhotos = item.photos ? JSON.parse(JSON.stringify(item.photos)) : {};
+      renderPhotoSlots();
+      updateMapLink();
+      saveDraft();
+
+      const banner = document.getElementById('editingBanner');
+      const nameSpan = document.getElementById('editingCustomerName');
+      if (banner && nameSpan) {
+        nameSpan.textContent = item.customerName || 'Saved Entry';
+        banner.classList.remove('hidden');
+      }
+      const btn = document.getElementById('shareSubmitBtn');
+      if (btn) btn.innerHTML = '<span>Update &amp; Share Visit Entry (Excel on WhatsApp)</span>';
+      showToast(`Loaded "${item.customerName || 'Entry'}" for editing!`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('cancelEditBtn').addEventListener('click', () => {
+      exitEditMode();
+      document.getElementById('newEntryBtn').click();
+    });
+
     document.getElementById('entryForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const record = { id: String(Date.now()) };
+      const record = { id: editingEntryId || String(Date.now()) };
       FIELD_IDS.forEach((id) => {
         const el = document.getElementById(id);
         record[id] = el ? el.value.trim() : '';
@@ -1142,7 +1427,17 @@
       record.photos = { ...currentPhotos };
       record.photoCount = Object.keys(currentPhotos).length;
 
-      entries.unshift(record);
+      if (editingEntryId) {
+        const idx = entries.findIndex((it) => it.id === editingEntryId);
+        if (idx >= 0) {
+          entries[idx] = record;
+        } else {
+          entries.unshift(record);
+        }
+        exitEditMode();
+      } else {
+        entries.unshift(record);
+      }
       saveEntries();
       renderEntries();
 
@@ -1153,22 +1448,15 @@
       }
 
       try {
-        if (ACCESS_SHEET_CSV_URL) {
-          let saved = {};
-          try { saved = JSON.parse(localStorage.getItem(UNLOCK_KEY) || '{}'); } catch (err) {}
-          const liveCheck = await verifyRemoteAccess(saved.mobile || '', saved.pin || '');
-          if (!liveCheck.ok && liveCheck.reason !== 'Internet required to verify your access.') {
-            try { localStorage.removeItem(UNLOCK_KEY); } catch (err) {}
-            const errEl = document.getElementById('pinError');
-            if (errEl) {
-              errEl.textContent = liveCheck.reason;
-              errEl.classList.remove('hidden');
-            }
-            document.getElementById('lockScreen').classList.remove('hidden');
-            showToast(liveCheck.reason);
+        try {
+          const subRaw = localStorage.getItem(SUB_STORAGE_KEY);
+          const sub = subRaw ? JSON.parse(subRaw) : null;
+          if (!sub || sub.deviceId !== CURRENT_DEVICE_ID || Date.now() > new Date(sub.expiry).getTime()) {
+            localStorage.removeItem(SUB_STORAGE_KEY);
+            showExpiredPaywall('Your subscription has expired. Tap Buy Now to renew.');
             return;
           }
-        }
+        } catch (err) {}
         await exportAndShareEntry(record);
       } finally {
         if (btn) {
@@ -1178,6 +1466,7 @@
       }
 
       e.target.reset();
+      applyEngineerProfile();
       ['dimDocN', 'dimDocS', 'dimDocE', 'dimDocW', 'bndDocN', 'bndDocS', 'bndDocE', 'bndDocW', 'elecBpNo', 'elecOwnerName', 'relationElecOwnerWithApplicant', 'elecMeterBill', 'elecMeterActual'].forEach((fid) => {
         const el = document.getElementById(fid);
         if (el) {
@@ -1194,6 +1483,14 @@
     });
 
     document.getElementById('entriesList').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-id]');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-edit-id');
+        const found = entries.find((item) => item.id === id);
+        if (found) loadEntryForEdit(found);
+        return;
+      }
+
       const delBtn = e.target.closest('[data-delete-id]');
       if (delBtn) {
         const id = delBtn.getAttribute('data-delete-id');
@@ -1255,68 +1552,196 @@
 
     let latestLivePos = null;
     let isDetectingGps = false;
+    let gpsWatchId = null;
+    let gpsWatchIsCapacitor = false;
+    let gpsWatchStopTimer = null;
 
-    function detectGPS(showFeedback = false) {
+    function stopActiveGpsWatch() {
+      if (gpsWatchStopTimer) {
+        clearTimeout(gpsWatchStopTimer);
+        gpsWatchStopTimer = null;
+      }
+      if (gpsWatchId !== null) {
+        try {
+          if (gpsWatchIsCapacitor && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
+            window.Capacitor.Plugins.Geolocation.clearWatch({ id: gpsWatchId });
+          } else if (navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+          }
+        } catch (e) {}
+        gpsWatchId = null;
+      }
+      isDetectingGps = false;
+    }
+
+    function acceptGpsReading(coords, showFeedback) {
+      if (!coords || typeof coords.latitude !== 'number' || typeof coords.longitude !== 'number') return;
+      const newAcc = typeof coords.accuracy === 'number' && !isNaN(coords.accuracy) ? coords.accuracy : 9999;
+      const now = Date.now();
+      const prev = latestLivePos;
+
+      // Never overwrite an accurate fix with a much worse network/cell-tower jump
+      if (prev) {
+        const ageMs = now - (prev.ts || 0);
+        const isBetter = newAcc <= prev.acc;
+        const isAccurateFresh = newAcc <= 15 && ageMs > 3000;
+        const prevIsVeryStale = ageMs > 60000 && newAcc <= 25;
+        if (!isBetter && !isAccurateFresh && !prevIsVeryStale) {
+          return;
+        }
+      }
+
+      latestLivePos = {
+        lat: coords.latitude,
+        lng: coords.longitude,
+        acc: newAcc,
+        ts: now
+      };
+      applyCoordinates(coords.latitude, coords.longitude, 'Detected', newAcc);
+
+      const gpsBadge = document.getElementById('permGpsBadge');
+      if (gpsBadge) {
+        gpsBadge.textContent = 'GPS: Allowed';
+        gpsBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium';
+      }
+
+      const statusEl = document.getElementById('gpsStatus');
+      if (newAcc <= 15) {
+        if (statusEl) statusEl.textContent = `Exact GPS Locked (±${Math.round(newAcc)}m)`;
+        if (showFeedback) showToast(`Exact GPS Locked (±${Math.round(newAcc)}m)!`);
+        stopActiveGpsWatch();
+      } else {
+        if (statusEl) statusEl.textContent = `Location Detected (±${Math.round(newAcc)}m) — refining...`;
+        if (showFeedback && !prev) showToast(`Location ±${Math.round(newAcc)}m detected!`);
+      }
+    }
+
+    async function detectGPS(showFeedback = false) {
       const statusEl = document.getElementById('gpsStatus');
       const gpsBadge = document.getElementById('permGpsBadge');
 
-      if (!navigator.geolocation) {
-        statusEl.textContent = 'GPS not supported here. Type Lat/Lng manually or use Test Sample GPS.';
+      if (showFeedback) {
+        stopActiveGpsWatch();
+        latestLivePos = null;
+      } else if (isDetectingGps) {
         return;
       }
-      if (isDetectingGps && !showFeedback) return;
+
       isDetectingGps = true;
+      if (statusEl) statusEl.textContent = 'Locking exact satellite GPS...';
 
-      statusEl.textContent = 'Detecting current location...';
+      const capGeo = isCapacitorNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation
+        ? window.Capacitor.Plugins.Geolocation
+        : null;
 
-      // Step 1: Fast network/Wi-Fi/cached fix FIRST (returns immediately indoors)
-      navigator.geolocation.getCurrentPosition(
-        (fastPos) => {
-          latestLivePos = { lat: fastPos.coords.latitude, lng: fastPos.coords.longitude, acc: fastPos.coords.accuracy };
-          applyCoordinates(fastPos.coords.latitude, fastPos.coords.longitude, 'Detected', fastPos.coords.accuracy);
-          if (showFeedback) showToast(`GPS detected (±${Math.round(fastPos.coords.accuracy)}m)!`);
+      if (capGeo) {
+        try {
+          const perm = await capGeo.requestPermissions();
+          if (perm && perm.location === 'denied') {
+            isDetectingGps = false;
+            if (statusEl) statusEl.textContent = 'GPS permission denied. Enable Precise Location in App Settings.';
+            if (gpsBadge) {
+              gpsBadge.textContent = 'GPS: Blocked';
+              gpsBadge.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-medium';
+            }
+            if (showFeedback) showToast('Allow Precise Location in App Settings');
+            return;
+          }
+          if (gpsBadge && perm && perm.location === 'granted') {
+            gpsBadge.textContent = 'GPS: Allowed';
+            gpsBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium';
+          }
 
-          // Step 2: Quietly refine with high-accuracy satellite GPS
-          navigator.geolocation.getCurrentPosition(
-            (hiPos) => {
-              isDetectingGps = false;
-              latestLivePos = { lat: hiPos.coords.latitude, lng: hiPos.coords.longitude, acc: hiPos.coords.accuracy };
-              applyCoordinates(hiPos.coords.latitude, hiPos.coords.longitude, 'Detected', hiPos.coords.accuracy);
-            },
-            () => { isDetectingGps = false; },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-          );
+          // Step 1: Fast Fused/Wi-Fi fix first so indoors returns immediately
+          try {
+            const fastPos = await capGeo.getCurrentPosition({
+              enableHighAccuracy: false,
+              timeout: 6000,
+              maximumAge: 60000
+            });
+            if (fastPos && fastPos.coords) {
+              acceptGpsReading(fastPos.coords, showFeedback);
+            }
+          } catch (fastErr) {}
+
+          // Step 2: Watch high-accuracy satellite GPS to refine down to ±5-15m
+          if (isDetectingGps) {
+            gpsWatchIsCapacitor = true;
+            gpsWatchId = await capGeo.watchPosition(
+              { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 },
+              (pos, err) => {
+                if (err) {
+                  if (!latestLivePos && statusEl) {
+                    statusEl.textContent = 'Searching GPS... step near window/outdoors & tap Detect GPS.';
+                  }
+                  return;
+                }
+                if (pos && pos.coords) {
+                  acceptGpsReading(pos.coords, showFeedback);
+                }
+              }
+            );
+            gpsWatchStopTimer = setTimeout(async () => {
+              if (isDetectingGps) {
+                stopActiveGpsWatch();
+                if (!latestLivePos) {
+                  try {
+                    const lastPos = await capGeo.getCurrentPosition({ enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 });
+                    if (lastPos && lastPos.coords) acceptGpsReading(lastPos.coords, showFeedback);
+                  } catch (e) {}
+                }
+                if (latestLivePos && statusEl) {
+                  statusEl.textContent = `GPS Locked (±${Math.round(latestLivePos.acc)}m)`;
+                } else if (statusEl) {
+                  statusEl.textContent = 'GPS unavailable indoors. Open Google Maps once or step outdoors & tap Detect GPS.';
+                }
+              }
+            }, 25000);
+          }
+        } catch (capErr) {
+          // Continue to navigator.geolocation backup
+        }
+      }
+
+      if (!navigator.geolocation) {
+        if (!capGeo) {
+          isDetectingGps = false;
+          if (statusEl) statusEl.textContent = 'GPS not supported here. Use Pick on Map or type Lat/Lng.';
+        }
+        return;
+      }
+
+      gpsWatchIsCapacitor = false;
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          acceptGpsReading(pos.coords, showFeedback);
         },
         (err) => {
           if (err && err.code === 1) {
-            isDetectingGps = false;
-            statusEl.textContent = 'GPS permission blocked. Allow Location in Chrome & App settings.';
+            stopActiveGpsWatch();
+            if (statusEl) statusEl.textContent = 'GPS permission blocked. Allow Precise Location in App settings.';
             if (gpsBadge) {
               gpsBadge.textContent = 'GPS: Blocked';
               gpsBadge.className = 'px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-medium';
             }
             if (showFeedback) showToast('GPS permission blocked');
-            return;
+          } else if (!latestLivePos && statusEl) {
+            statusEl.textContent = 'Searching GPS satellites... step outdoors & tap Detect GPS.';
           }
-          // Retry once with high accuracy
-          navigator.geolocation.getCurrentPosition(
-            (hiPos) => {
-              isDetectingGps = false;
-              latestLivePos = { lat: hiPos.coords.latitude, lng: hiPos.coords.longitude, acc: hiPos.coords.accuracy };
-              applyCoordinates(hiPos.coords.latitude, hiPos.coords.longitude, 'Detected', hiPos.coords.accuracy);
-              if (showFeedback) showToast(`GPS detected (±${Math.round(hiPos.coords.accuracy)}m)!`);
-            },
-            (err2) => {
-              isDetectingGps = false;
-              const detail = err2 && err2.message ? ` (${err2.message})` : '';
-              statusEl.textContent = `Location unavailable${detail}. Open Google Maps once to wake GPS, or step near window & tap Detect GPS.`;
-              if (showFeedback) showToast('GPS timeout — check Google Maps / Location Accuracy');
-            },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-          );
         },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 }
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
       );
+
+      gpsWatchStopTimer = setTimeout(() => {
+        if (isDetectingGps) {
+          stopActiveGpsWatch();
+          if (latestLivePos && statusEl) {
+            statusEl.textContent = `GPS Locked (±${Math.round(latestLivePos.acc)}m)`;
+          } else if (statusEl) {
+            statusEl.textContent = 'GPS timeout — turn ON Location & try outdoors.';
+          }
+        }
+      }, 22000);
     }
 
     async function requestAllAppPermissions(fromUserTap = false) {
@@ -1324,7 +1749,15 @@
       const camBadge = document.getElementById('permCamBadge');
 
       // 1. Trigger Location (GPS) Permission Popup & Check True Permission State
-      if (navigator.permissions && navigator.permissions.query) {
+      if (isCapacitorNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation) {
+        try {
+          const capPerm = await window.Capacitor.Plugins.Geolocation.requestPermissions();
+          if (capPerm && capPerm.location === 'granted' && gpsBadge) {
+            gpsBadge.textContent = 'GPS: Allowed';
+            gpsBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium';
+          }
+        } catch (e) {}
+      } else if (navigator.permissions && navigator.permissions.query) {
         try {
           const pStatus = await navigator.permissions.query({ name: 'geolocation' });
           if (pStatus.state === 'granted' && gpsBadge) {
@@ -1404,6 +1837,65 @@
     document.getElementById('demoGpsBtn').addEventListener('click', () => {
       applyCoordinates(22.719568, 75.857726, 'Sample GPS');
       showToast('Sample GPS loaded (Indore)!');
+    });
+
+    let leafletMap = null;
+    let leafletMarker = null;
+    let pickedMapLat = 21.251384;
+    let pickedMapLng = 81.629641;
+
+    function openMapPicker() {
+      const curLat = parseFloat(document.getElementById('latitude').value.trim());
+      const curLng = parseFloat(document.getElementById('longitude').value.trim());
+      pickedMapLat = !isNaN(curLat) && curLat !== 0 ? curLat : 21.251384;
+      pickedMapLng = !isNaN(curLng) && curLng !== 0 ? curLng : 81.629641;
+
+      document.getElementById('mapPickerCoords').textContent = `${pickedMapLat.toFixed(6)}, ${pickedMapLng.toFixed(6)}`;
+      document.getElementById('mapPickerModal').classList.remove('hidden');
+
+      if (typeof L === 'undefined') {
+        showToast('Map library loading — check internet connection');
+        return;
+      }
+
+      setTimeout(() => {
+        if (!leafletMap) {
+          leafletMap = L.map('leafletMapBox').setView([pickedMapLat, pickedMapLng], 18);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Esri Satellite'
+          }).addTo(leafletMap);
+          leafletMarker = L.marker([pickedMapLat, pickedMapLng], { draggable: true }).addTo(leafletMap);
+          leafletMarker.on('dragend', () => {
+            const p = leafletMarker.getLatLng();
+            pickedMapLat = p.lat;
+            pickedMapLng = p.lng;
+            document.getElementById('mapPickerCoords').textContent = `${pickedMapLat.toFixed(6)}, ${pickedMapLng.toFixed(6)}`;
+          });
+          leafletMap.on('click', (ev) => {
+            pickedMapLat = ev.latlng.lat;
+            pickedMapLng = ev.latlng.lng;
+            leafletMarker.setLatLng([pickedMapLat, pickedMapLng]);
+            document.getElementById('mapPickerCoords').textContent = `${pickedMapLat.toFixed(6)}, ${pickedMapLng.toFixed(6)}`;
+          });
+        } else {
+          leafletMap.invalidateSize();
+          leafletMap.setView([pickedMapLat, pickedMapLng], 18);
+          leafletMarker.setLatLng([pickedMapLat, pickedMapLng]);
+        }
+      }, 100);
+    }
+
+    document.getElementById('pickMapBtn').addEventListener('click', openMapPicker);
+    document.getElementById('closeMapPickerBtn').addEventListener('click', () => {
+      document.getElementById('mapPickerModal').classList.add('hidden');
+    });
+    document.getElementById('confirmMapPickBtn').addEventListener('click', () => {
+      stopActiveGpsWatch();
+      latestLivePos = { lat: pickedMapLat, lng: pickedMapLng, acc: 1, ts: Date.now() };
+      applyCoordinates(pickedMapLat, pickedMapLng, 'Map Picked', 1);
+      document.getElementById('mapPickerModal').classList.add('hidden');
+      showToast('Exact map location applied!');
     });
 
     function drawMapOverlayAndSave(canvas, ctx, latNum, lngNum, hasValidCoords) {
@@ -1731,38 +2223,55 @@
       badge.textContent = `${count} / ${totalVisible}`;
     }
 
-    function getLiveCoordsForPhoto() {
-      return new Promise((resolve) => {
-        const fallbackLat = parseFloat(document.getElementById('latitude').value.trim());
-        const fallbackLng = parseFloat(document.getElementById('longitude').value.trim());
-        const fallback = {
-          lat: !isNaN(fallbackLat) ? fallbackLat : 0,
-          lng: !isNaN(fallbackLng) ? fallbackLng : 0,
-          hasValid: !isNaN(fallbackLat) && !isNaN(fallbackLng)
-        };
+    async function getLiveCoordsForPhoto() {
+      const fallbackLat = parseFloat(document.getElementById('latitude').value.trim());
+      const fallbackLng = parseFloat(document.getElementById('longitude').value.trim());
+      const fallback = {
+        lat: !isNaN(fallbackLat) ? fallbackLat : 0,
+        lng: !isNaN(fallbackLng) ? fallbackLng : 0,
+        hasValid: !isNaN(fallbackLat) && !isNaN(fallbackLng)
+      };
 
-        if (!navigator.geolocation) {
-          resolve(fallback);
-          return;
+      const pickBetter = (coords) => {
+        if (!coords || typeof coords.latitude !== 'number') return fallback;
+        const newAcc = typeof coords.accuracy === 'number' ? coords.accuracy : 9999;
+        // If we already have a fresh accurate fix (<= 15m within 2 mins) and this reading is noisy (> 30m), keep the accurate one
+        if (latestLivePos && latestLivePos.acc <= 15 && (Date.now() - (latestLivePos.ts || 0)) < 120000 && newAcc > 30) {
+          return { lat: latestLivePos.lat, lng: latestLivePos.lng, hasValid: true };
         }
+        return { lat: coords.latitude, lng: coords.longitude, hasValid: true };
+      };
 
+      const capGeo = isCapacitorNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation
+        ? window.Capacitor.Plugins.Geolocation
+        : null;
+
+      if (capGeo) {
+        try {
+          const pos = await Promise.race([
+            capGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 3500, maximumAge: 0 }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3600))
+          ]);
+          if (pos && pos.coords) return pickBetter(pos.coords);
+        } catch (e) {}
+      }
+
+      if (!navigator.geolocation) return fallback;
+
+      return new Promise((resolve) => {
         let settled = false;
         const done = (val) => { if (!settled) { settled = true; resolve(val); } };
-        const hardTimer = setTimeout(() => done(fallback), 2000);
+        const hardTimer = setTimeout(() => done(fallback), 3200);
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             clearTimeout(hardTimer);
-            done({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              hasValid: true
-            });
+            done(pickBetter(pos.coords));
           },
           () => {
             clearTimeout(hardTimer);
             done(fallback);
           },
-          { enableHighAccuracy: true, timeout: 1800, maximumAge: 15000 }
+          { enableHighAccuracy: true, timeout: 3000, maximumAge: 0 }
         );
       });
     }
@@ -2117,14 +2626,18 @@
           const processedUrl = await processImageFile(pickedFile, true, liveCoords, miniCanvas, detectedAddr);
           currentPhotos[slotId] = processedUrl;
           const stampTime = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-          savePhotoToDevice(processedUrl, `${slotId}_${stampTime}.jpg`);
+          const saveRes = await savePhotoToDevice(processedUrl, `${slotId}_${stampTime}.jpg`);
           saveDraft();
           renderPhotoSlots();
-          showToast(
-            liveCoords.hasValid
-              ? `GPS Photo saved (${liveCoords.lat.toFixed(6)}, ${liveCoords.lng.toFixed(6)})`
-              : 'GPS Photo saved!'
-          );
+          if (saveRes && saveRes.native) {
+            showToast(saveRes.ok ? `Saved to ${saveRes.location}` : `Save error: ${saveRes.error}`);
+          } else {
+            showToast(
+              liveCoords.hasValid
+                ? `GPS Photo saved (${liveCoords.lat.toFixed(6)}, ${liveCoords.lng.toFixed(6)})`
+                : 'GPS Photo saved!'
+            );
+          }
         }
       } catch (err) {
         showToast('Stamp error: ' + (err && err.message ? err.message : 'Try again'));
@@ -2320,20 +2833,24 @@
         const processedUrl = await processImageFile(rawFrameUrl, true, liveCoords, miniCanvas, detectedAddr);
         currentPhotos[slotId] = processedUrl;
         const stampTime = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        savePhotoToDevice(processedUrl, `${slotId}_${stampTime}.jpg`);
+        const saveRes = await savePhotoToDevice(processedUrl, `${slotId}_${stampTime}.jpg`);
         saveDraft();
         renderPhotoSlots();
-        showToast(
-          liveCoords.hasValid
-            ? `GPS Photo saved (${liveCoords.lat.toFixed(6)}, ${liveCoords.lng.toFixed(6)})`
-            : 'GPS Photo saved!'
-        );
+        if (saveRes && saveRes.native) {
+          showToast(saveRes.ok ? `Saved to ${saveRes.location}` : `Save error: ${saveRes.error}`);
+        } else {
+          showToast(
+            liveCoords.hasValid
+              ? `GPS Photo saved (${liveCoords.lat.toFixed(6)}, ${liveCoords.lng.toFixed(6)})`
+              : 'GPS Photo saved!'
+          );
+        }
       } catch (err) {
         showToast('Stamp error: ' + (err && err.message ? err.message : 'Try again'));
       }
     });
 
-    document.getElementById('sec7').addEventListener('click', (e) => {
+    document.getElementById('sec7').addEventListener('click', async (e) => {
       const camBtn = e.target.closest('[data-open-camera]');
       if (camBtn) {
         openLiveCamera(camBtn.getAttribute('data-open-camera'));
@@ -2343,8 +2860,12 @@
       if (saveBtn) {
         const slotId = saveBtn.getAttribute('data-save-photo');
         if (currentPhotos[slotId]) {
-          savePhotoToDevice(currentPhotos[slotId], `${slotId}.jpg`);
-          showToast('Photo saved to Downloads!');
+          const saveRes = await savePhotoToDevice(currentPhotos[slotId], `${slotId}.jpg`);
+          if (saveRes && saveRes.native) {
+            showToast(saveRes.ok ? `Saved: ${saveRes.location}` : `Save error: ${saveRes.error}`);
+          } else {
+            showToast('Photo saved to Downloads!');
+          }
         }
         return;
       }
@@ -2443,6 +2964,15 @@
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
 
+    function getImageDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        const im = new Image();
+        im.onload = () => resolve({ w: im.naturalWidth || 400, h: im.naturalHeight || 300 });
+        im.onerror = () => resolve({ w: 400, h: 300 });
+        im.src = dataUrl;
+      });
+    }
+
     async function buildExcelBlob(record) {
       if (typeof ExcelJS === 'undefined') {
         throw new Error('ExcelJS library not loaded');
@@ -2500,8 +3030,9 @@
         const imgRow = sheet2.getRow(rowIndex + 1);
         imgRow.height = 190;
 
-        [leftItem, rightItem].forEach((item, colIdx) => {
-          if (!item) return;
+        for (let colIdx = 0; colIdx < 2; colIdx++) {
+          const item = colIdx === 0 ? leftItem : rightItem;
+          if (!item) continue;
           const rawPhoto = photosObj[item.id];
           const dataUrl = Array.isArray(rawPhoto) ? rawPhoto[0] : rawPhoto;
           if (dataUrl && dataUrl.startsWith('data:image')) {
@@ -2509,10 +3040,18 @@
               const ext = dataUrl.includes('image/png') ? 'png' : 'jpeg';
               const base64Clean = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
               const imgId = workbook.addImage({ base64: base64Clean, extension: ext });
+              const dims = await getImageDimensions(dataUrl);
+              const boxW = 326;
+              const boxH = 248;
+              const scale = Math.min(boxW / dims.w, boxH / dims.h);
+              const drawW = Math.max(40, Math.round(dims.w * scale));
+              const drawH = Math.max(40, Math.round(dims.h * scale));
+              const offsetCol = (boxW - drawW) / (2 * boxW);
+              const offsetRow = (boxH - drawH) / (2 * boxH);
               sheet2.addImage(imgId, {
-                tl: { col: colIdx, row: rowIndex },
-                br: { col: colIdx + 1, row: rowIndex + 1 },
-                editAs: 'twoCell'
+                tl: { col: colIdx + offsetCol, row: rowIndex + offsetRow },
+                ext: { width: drawW, height: drawH },
+                editAs: 'oneCell'
               });
             } catch (imgErr) {
               imgRow.getCell(colIdx + 1).value = 'Photo attached error';
@@ -2521,7 +3060,7 @@
             imgRow.getCell(colIdx + 1).value = 'NA';
             imgRow.getCell(colIdx + 1).alignment = { horizontal: 'center', vertical: 'middle' };
           }
-        });
+        }
 
         rowIndex += 2;
       }
@@ -2537,19 +3076,28 @@
           lr.height = 24;
           const ir = sheet2.getRow(rowIndex + 1);
           ir.height = 190;
-          [propPaperList[p], propPaperList[p + 1]].forEach((pUrl, cIdx) => {
+          for (let cIdx = 0; cIdx < 2; cIdx++) {
+            const pUrl = propPaperList[p + cIdx];
             if (pUrl && pUrl.startsWith('data:image')) {
               try {
                 const b64 = pUrl.includes(',') ? pUrl.split(',')[1] : pUrl;
                 const iId = workbook.addImage({ base64: b64, extension: 'jpeg' });
+                const dims = await getImageDimensions(pUrl);
+                const boxW = 326;
+                const boxH = 248;
+                const scale = Math.min(boxW / dims.w, boxH / dims.h);
+                const drawW = Math.max(40, Math.round(dims.w * scale));
+                const drawH = Math.max(40, Math.round(dims.h * scale));
+                const offsetCol = (boxW - drawW) / (2 * boxW);
+                const offsetRow = (boxH - drawH) / (2 * boxH);
                 sheet2.addImage(iId, {
-                  tl: { col: cIdx, row: rowIndex },
-                  br: { col: cIdx + 1, row: rowIndex + 1 },
-                  editAs: 'twoCell'
+                  tl: { col: cIdx + offsetCol, row: rowIndex + offsetRow },
+                  ext: { width: drawW, height: drawH },
+                  editAs: 'oneCell'
                 });
               } catch (e) {}
             }
-          });
+          }
           rowIndex += 2;
         }
       }
@@ -2560,6 +3108,37 @@
       });
     }
 
+    async function saveExcelNative(blob, filename) {
+      const { Filesystem } = window.Capacitor.Plugins;
+      const base64Xlsx = await blobToBase64(blob);
+      try { await Filesystem.requestPermissions(); } catch (permErr) {}
+      let savedLocation = '';
+      try {
+        await Filesystem.writeFile({
+          path: 'PCS_Field_Visit/Reports/' + filename,
+          data: base64Xlsx,
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+        savedLocation = 'Documents/PCS_Field_Visit/Reports/' + filename;
+      } catch (docErr) {
+        await Filesystem.writeFile({
+          path: 'PCS_Field_Visit/Reports/' + filename,
+          data: base64Xlsx,
+          directory: 'DATA',
+          recursive: true
+        });
+        savedLocation = 'App Files/PCS_Field_Visit/Reports/' + filename;
+      }
+      let cacheUri = '';
+      try {
+        await Filesystem.writeFile({ path: filename, data: base64Xlsx, directory: 'CACHE', recursive: true });
+        const uriRes = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
+        cacheUri = uriRes && uriRes.uri ? uriRes.uri : '';
+      } catch (cacheErr) {}
+      return { savedLocation, cacheUri };
+    }
+
     async function exportAndShareEntry(record) {
       try {
         const blob = await buildExcelBlob(record);
@@ -2567,8 +3146,60 @@
         const filename = `${safeName}.xlsx`;
         lastGeneratedBlob = blob;
         lastGeneratedFilename = filename;
+        sendAdminLog('excel', {
+          engineerName: record.engineerName || '',
+          engineerMobile: record.engineerMobile || '',
+          customerName: record.customerName || '',
+          bankBranch: [record.bankName, record.branchName].filter(Boolean).join(' - '),
+          filename,
+          gps: [record.latitude, record.longitude].filter(Boolean).join(', '),
+          photoCount: record.photoCount || Object.keys(record.photos || {}).length
+        });
 
         const summaryText = `Property Visit Report%0ACustomer: ${encodeURIComponent(record.customerName || '')}%0ABank/Branch: ${encodeURIComponent((record.bankName || '') + ' - ' + (record.branchName || ''))}%0AEngineer: ${encodeURIComponent((record.engineerName || '') + ' (' + (record.engineerMobile || '') + ')')}%0AGPS: ${encodeURIComponent((record.latitude || '') + ', ' + (record.longitude || ''))}%0AAddress: ${encodeURIComponent(record.address || '')}`;
+        const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+
+        // 1. Native Android Capacitor Filesystem + Share
+        if (isCapacitorNative() && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+          const { savedLocation, cacheUri } = await saveExcelNative(blob, filename);
+          const SharePlugin = window.Capacitor.Plugins.Share;
+          if (SharePlugin && typeof SharePlugin.share === 'function' && cacheUri) {
+            try {
+              await SharePlugin.share({
+                title: `Visit Report - ${record.customerName || 'Applicant'}`,
+                text: `Property Visit Excel Report for ${record.customerName || ''} (${record.branchName || ''})`,
+                url: cacheUri,
+                dialogTitle: 'Share Excel on WhatsApp'
+              });
+              showToast(`Excel saved to ${savedLocation} & shared!`);
+              return;
+            } catch (capShareErr) {
+              if (capShareErr && String(capShareErr.message || '').toLowerCase().includes('cancel')) {
+                showToast(`Excel saved to ${savedLocation}`);
+                return;
+              }
+            }
+          }
+          document.getElementById('shareModalSubtitle').textContent = `Saved in Phone: ${savedLocation} (${sizeKb} KB)`;
+          document.getElementById('modalWhatsappBtn').href = `whatsapp://send?phone=917999551942&text=${summaryText}`;
+          const dlLink = document.getElementById('modalDownloadLink');
+          if (dlLink) {
+            dlLink.removeAttribute('download');
+            dlLink.href = '#';
+            dlLink.onclick = async (ev) => {
+              ev.preventDefault();
+              try {
+                const res = await saveExcelNative(lastGeneratedBlob, lastGeneratedFilename);
+                showToast(`Saved to ${res.savedLocation}`);
+              } catch (e) {
+                showToast('Save failed: ' + (e && e.message ? e.message : 'Check storage permission'));
+              }
+            };
+          }
+          document.getElementById('shareModal').classList.remove('hidden');
+          showToast(`Excel saved to ${savedLocation}!`);
+          return;
+        }
 
         const file = new File([blob], filename, {
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -2588,9 +3219,8 @@
           }
         }
 
-        // Fallback (Desktop / WebIntoApp WebView): trigger download with Applicant Name + native whatsapp:// scheme
+        // Fallback (Desktop / Browser): trigger download with Applicant Name + native whatsapp:// scheme
         triggerBlobDownload(blob, filename);
-        const sizeKb = Math.max(1, Math.round(blob.size / 1024));
         document.getElementById('shareModalSubtitle').textContent = `${filename} (${sizeKb} KB) ready!`;
         document.getElementById('modalWhatsappBtn').href = `whatsapp://send?phone=917999551942&text=${summaryText}`;
 
@@ -2598,12 +3228,13 @@
         if (dlLink) {
           dlLink.download = filename;
           dlLink.href = URL.createObjectURL(blob);
+          dlLink.onclick = null;
         }
 
         document.getElementById('shareModal').classList.remove('hidden');
         showToast(`Excel saved as ${filename} (${sizeKb} KB)!`);
       } catch (err) {
-        showToast('Excel error: ' + (err && err.message ? err.message : 'Check internet for ExcelJS'));
+        showToast('Excel error: ' + (err && err.message ? err.message : 'Check storage/ExcelJS'));
       }
     }
 
@@ -2614,6 +3245,22 @@
     updateMapLink();
     setDefaultDate();
     loadDraft();
+    applyEngineerProfile();
+    ['engineerName', 'engineerMobile'].forEach((fid) => {
+      const el = document.getElementById(fid);
+      if (el) {
+        el.addEventListener('input', () => {
+          saveEngineerProfile(
+            document.getElementById('engineerName') ? document.getElementById('engineerName').value : '',
+            document.getElementById('engineerMobile') ? document.getElementById('engineerMobile').value : ''
+          );
+        });
+      }
+    });
+    ['paywallEngName', 'paywallEngMobile'].forEach((fid) => {
+      const el = document.getElementById(fid);
+      if (el) el.addEventListener('input', capturePaywallEngineerProfile);
+    });
     renderPhotoSlots();
     detectGPS(false);
     loadEntries();
@@ -2624,6 +3271,7 @@
     entryFormEl.addEventListener('change', saveDraft);
 
     document.getElementById('newEntryBtn').addEventListener('click', () => {
+      if (typeof exitEditMode === 'function') exitEditMode();
       const keepEngName = document.getElementById('engineerName') ? document.getElementById('engineerName').value : '';
       const keepEngMob = document.getElementById('engineerMobile') ? document.getElementById('engineerMobile').value : '';
       clearDraft();
@@ -2637,13 +3285,6 @@
       showToast('New entry started!');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
   </script>
 </body>
 </html>
